@@ -54,31 +54,34 @@ local function convex_fill(path)
   end
 end
 
--- Triangulate and cache result
+-- Copy of the outline without its closing point.
+-- A closed path often ends where it starts, and
+-- love.math.triangulate fails on the repeated point.
 
-local function cache_tris(path, pts)
-  local ok, tris = pcall(love.math.triangulate, pts)
-  if ok then
-    tri_cache[path] = tris
-    return tris
+local function open_outline(pts)
+  local n = #pts
+  local last = n
+  if pts[1] == pts[n - 1] and pts[2] == pts[n] then
+    last = n - 2
   end
-  return nil
+  local outline = { }
+  for i = 1, last do
+    outline[i] = pts[i]
+  end
+  return outline
 end
 
--- Fill concave polygon: triangulate + cache
+-- Fill concave polygon: triangulate once + cache
 
 local function concave_fill(path)
   local pts, n = get_flat(path)
-  if n >= MIN_POLY then
+  if MIN_POLY <= n then
     local tris = tri_cache[path]
     if not tris then
-      tris = cache_tris(path, pts)
+      tris = love.math.triangulate(open_outline(pts))
+      tri_cache[path] = tris
     end
-    if tris then
-      draw_tris(tris)
-    else
-      gfx.polygon("fill", pts)
-    end
+    draw_tris(tris)
   end
 end
 
